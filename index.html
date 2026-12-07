@@ -92,38 +92,95 @@ $('switch').onclick=()=>navigate($('admin').classList.contains('hidden')?'admin'
 $('galleryDialog').addEventListener('close',()=>{$('galleryLarge').removeAttribute('src')});
 if(!$('myPanel').classList.contains('hidden'))navigate('mine',false);
 
+$('enablePush').onclick = async () => {
+  const auth = token;
+  const btn = $('enablePush');
+  const status = $('pushStatus');
 
-let pushSDK=null;
-window.OneSignalDeferred=window.OneSignalDeferred||[];
-window.OneSignalDeferred.push(sdk=>{pushSDK=sdk;});
-$('enablePush').onclick=async()=>{
- const auth=token, btn=$('enablePush'), status=$('pushStatus');
- if(!auth)return;
- btn.disabled=true;status.textContent='מתחבר למערכת ההתראות...';
- let stage='SDK';
- try {
-  const os=pushSDK;
-  if(!os)throw Error('מערכת ההתראות עדיין לא נטענה. המתינו ונסו שוב.');
-  stage='תמיכה';
-  if(!os.Notifications.isPushSupported())throw Error('אין תמיכה בהתראות. באייפון נדרשת גרסת iOS 16.4 ומעלה ופתיחה ממסך הבית.');
-  stage='הרשאה';
-  if(window.Notification?.permission==='denied')throw Error('ההרשאה חסומה. בדקו את הגדרות העדכונים במכשיר.');
-  if(!os.Notifications.permission)await os.Notifications.requestPermission();
-  if(!os.Notifications.permission)throw Error('לא התקבלה הרשאה להתראות.');
-  if(token!==auth)return;
-  stage='מינוי';
-  await os.User.PushSubscription.optIn();
-  for(let i=0;i<80&&(!os.User.PushSubscription.id||!os.User.PushSubscription.optedIn);i++)await new Promise(r=>setTimeout(r,250));
-  const id=os.User.PushSubscription.id;
-  if(!id||!os.User.PushSubscription.optedIn)throw Error('לא נוצר מינוי להתראות.');
-  if(token!==auth)return;
-  stage='רישום בשרת';
-  const ok=await api('/rest/v1/rpc/register_admin_push','POST',{p_subscription_id:id},auth);
-  if(token!==auth)return;
-  if(ok!==true)throw Error('השרת לא אישר את רישום המכשיר.');
-  status.textContent='✓ המכשיר נרשם בהצלחה';
- }catch(e){if(token===auth)status.textContent='שגיאה בשלב '+stage+': '+(e?.message||'שגיאה לא ידועה');}
- finally{btn.disabled=false;}
+  if (!auth) return;
+
+  btn.disabled = true;
+  let stage = 'SDK';
+
+  try {
+    const os = window.ronPushSDK;
+
+    if (!os) {
+      throw new Error(
+        window.ronPushError ||
+        'מערכת ההתראות עדיין לא נטענה'
+      );
+    }
+
+    stage = 'תמיכה במכשיר';
+
+    if (!os.Notifications.isPushSupported()) {
+      throw new Error(
+        'יש לפתוח את האתר ממסך הבית'
+      );
+    }
+
+    stage = 'הרשאות';
+
+    if (!os.Notifications.permission) {
+      await os.Notifications.requestPermission();
+    }
+
+    if (!os.Notifications.permission) {
+      throw new Error('לא התקבל אישור להתראות');
+    }
+
+    if (token !== auth) return;
+
+    stage = 'רישום המכשיר';
+    status.textContent = 'מחבר את המכשיר...';
+
+    await os.User.PushSubscription.optIn();
+
+    for (let i = 0; i < 60; i++) {
+      if (
+        os.User.PushSubscription.id &&
+        os.User.PushSubscription.optedIn
+      ) break;
+
+      await new Promise(r => setTimeout(r, 250));
+    }
+
+    const id = os.User.PushSubscription.id;
+
+    if (!id || !os.User.PushSubscription.optedIn) {
+      throw new Error('רישום המכשיר נכשל');
+    }
+
+    if (token !== auth) return;
+
+    stage = 'חיבור למסד הנתונים';
+
+    const ok = await api(
+      '/rest/v1/rpc/register_admin_push',
+      'POST',
+      { p_subscription_id: id },
+      auth
+    );
+
+    if (token !== auth) return;
+
+    if (ok !== true) {
+      throw new Error('שמירת המכשיר נכשלה');
+    }
+
+    status.textContent = '✓ המכשיר נרשם בהצלחה';
+    status.style.color = '#83d6a0';
+
+  } catch (error) {
+    if (token === auth) {
+      status.style.color = '#ff9999';
+      status.textContent =
+        'שגיאה בשלב ' + stage + ': ' + error.message;
+    }
+  } finally {
+    btn.disabled = false;
+  }
 };
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
