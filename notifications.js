@@ -14,5 +14,4 @@ OneSignalDeferred.push(async function(OneSignal) {
     autoResubscribe: false
   });
 
-  await OneSignal.Slidedown.promptPush();
-});
+  
