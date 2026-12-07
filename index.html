@@ -93,30 +93,36 @@ $('galleryDialog').addEventListener('close',()=>{$('galleryLarge').removeAttribu
 if(!$('myPanel').classList.contains('hidden'))navigate('mine',false);
 
 
+let pushSDK=null;
+window.OneSignalDeferred=window.OneSignalDeferred||[];
+window.OneSignalDeferred.push(sdk=>{pushSDK=sdk;});
 $('enablePush').onclick=async()=>{
  const auth=token, btn=$('enablePush'), status=$('pushStatus');
  if(!auth)return;
  btn.disabled=true;status.textContent='מתחבר למערכת ההתראות...';
+ let stage='SDK';
  try {
-  const os=await new Promise((resolve,reject)=>{
-   const timer=setTimeout(()=>reject(Error('SDK timeout')),10000);
-   window.OneSignalDeferred=window.OneSignalDeferred||[];
-   window.OneSignalDeferred.push(async sdk=>{clearTimeout(timer);resolve(sdk)});
-  });
-  if(token!==auth)return;
-  if(!os.Notifications.isPushSupported())throw Error('unsupported');
+  const os=pushSDK;
+  if(!os)throw Error('מערכת ההתראות עדיין לא נטענה. המתינו ונסו שוב.');
+  stage='תמיכה';
+  if(!os.Notifications.isPushSupported())throw Error('אין תמיכה בהתראות. באייפון נדרשת גרסת iOS 16.4 ומעלה ופתיחה ממסך הבית.');
+  stage='הרשאה';
+  if(window.Notification?.permission==='denied')throw Error('ההרשאה חסומה. בדקו את הגדרות העדכונים במכשיר.');
   if(!os.Notifications.permission)await os.Notifications.requestPermission();
-  if(!os.Notifications.permission)throw Error('permission');
-  await os.User.PushSubscription.optIn();
-  for(let i=0;i<40&&(!os.User.PushSubscription.id||!os.User.PushSubscription.optedIn);i++)await new Promise(r=>setTimeout(r,250));
-  const id=os.User.PushSubscription.id;
-  if(!id||!os.User.PushSubscription.optedIn)throw Error('subscription');
+  if(!os.Notifications.permission)throw Error('לא התקבלה הרשאה להתראות.');
   if(token!==auth)return;
+  stage='מינוי';
+  await os.User.PushSubscription.optIn();
+  for(let i=0;i<80&&(!os.User.PushSubscription.id||!os.User.PushSubscription.optedIn);i++)await new Promise(r=>setTimeout(r,250));
+  const id=os.User.PushSubscription.id;
+  if(!id||!os.User.PushSubscription.optedIn)throw Error('לא נוצר מינוי להתראות.');
+  if(token!==auth)return;
+  stage='רישום בשרת';
   const ok=await api('/rest/v1/rpc/register_admin_push','POST',{p_subscription_id:id},auth);
   if(token!==auth)return;
-  if(ok!==true)throw Error('registration');
+  if(ok!==true)throw Error('השרת לא אישר את רישום המכשיר.');
   status.textContent='✓ המכשיר נרשם בהצלחה';
- }catch(e){if(token===auth)status.textContent=e.message==='unsupported'?'הדפדפן אינו תומך בהתראות. נסו דפדפן תומך.':'לא ניתן להפעיל התראות. בדקו הרשאות ונסו שוב.';}
+ }catch(e){if(token===auth)status.textContent='שגיאה בשלב '+stage+': '+(e?.message||'שגיאה לא ידועה');}
  finally{btn.disabled=false;}
 };
 
