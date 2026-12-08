@@ -239,7 +239,6 @@ policyNotice.style.cssText =
 policyNotice.innerHTML =
   '<strong>חשוב לדעת</strong><br>אי-הגעה לתור ללא ביטול מראש תחויב ב-50 ₪.';
 
-document.querySelector('.hero').append(policyNotice);
 
 const policyLabel = document.createElement('label');
 
@@ -248,7 +247,7 @@ policyLabel.style.cssText =
 
 policyLabel.innerHTML =
   '<input type="checkbox" id="policyAccept" required style="width:22px;height:22px;min-height:22px;margin:0;flex-shrink:0;accent-color:#d8b475;">' +
-  '<span>קראתי ואני מאשר/ת כי אי-הגעה לתור ללא ביטול מראש תחויב ב-50 ₪.</span>';
+  '<span>קראתי ואני מאשר כי אי-הגעה לתור ללא ביטול מראש תחויב ב-50 ₪.</span>';
 
 const bookingSubmit =
   $('bookingForm').querySelector('button[type="submit"]');
