@@ -182,6 +182,91 @@ $('enablePush').onclick = async () => {
     btn.disabled = false;
   }
 };
+// Admin visibility
+const adminDeviceKey = 'ron-admin-device-v1';
 
+function showAdminButton(show) {
+  $('switch').classList.toggle('hidden', !show);
+}
+
+let knownAdminDevice = false;
+try {
+  knownAdminDevice =
+    localStorage.getItem(adminDeviceKey) === 'yes';
+} catch {}
+
+showAdminButton(knownAdminDevice);
+
+let logoTaps = 0;
+let logoTimer;
+
+document.querySelector('header strong')
+  .addEventListener('click', () => {
+    clearTimeout(logoTimer);
+    logoTaps++;
+
+    if (logoTaps >= 5) {
+      logoTaps = 0;
+      navigate('admin');
+    }
+
+    logoTimer = setTimeout(() => {
+      logoTaps = 0;
+    }, 1500);
+  });
+
+const originalLogin = $('login').onsubmit;
+
+$('login').onsubmit = async function(e) {
+  await originalLogin.call(this, e);
+
+  if (token && $('login').classList.contains('hidden')) {
+    try {
+      localStorage.setItem(adminDeviceKey, 'yes');
+    } catch {}
+
+    showAdminButton(true);
+  }
+};
+
+// No-show policy
+const policyNotice = document.createElement('div');
+
+policyNotice.className = 'notice';
+policyNotice.style.cssText =
+  'max-width:520px;margin:20px auto 0;padding:15px;text-align:center;';
+
+policyNotice.innerHTML =
+  '<strong>חשוב לדעת</strong><br>אי-הגעה לתור ללא ביטול מראש תחויב ב-50 ₪.';
+
+document.querySelector('.hero').append(policyNotice);
+
+const policyLabel = document.createElement('label');
+
+policyLabel.style.cssText =
+  'display:flex;align-items:center;gap:12px;padding:14px;margin:15px 0;background:#29241b;border:1px solid #5c4b32;border-radius:9px;line-height:1.6;';
+
+policyLabel.innerHTML =
+  '<input type="checkbox" id="policyAccept" required style="width:22px;height:22px;min-height:22px;margin:0;flex-shrink:0;accent-color:#d8b475;">' +
+  '<span>קראתי ואני מאשר/ת כי אי-הגעה לתור ללא ביטול מראש תחויב ב-50 ₪.</span>';
+
+const bookingSubmit =
+  $('bookingForm').querySelector('button[type="submit"]');
+
+bookingSubmit.before(policyLabel);
+
+const originalSummary = summary;
+
+summary = function() {
+  originalSummary();
+
+  if (!$('policyAccept').checked) {
+    bookingSubmit.disabled = true;
+  }
+};
+
+$('policyAccept').addEventListener('change', summary);
+
+summary();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=initCaptcha&render=explicit" async defer></script><script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script><script src="./notifications.js" defer></script></html>
